@@ -1,41 +1,39 @@
-import { serve } from "bun";
-import index from "./index.html";
+import { serve, file } from "bun";
+import { resolve } from "node:path";
 
 const server = serve({
-  routes: {
-    // Serve index.html for all unmatched routes.
-    "/*": index,
+    async fetch(req) {
+        const url = new URL(req.url);
+        const pathname = url.pathname;
 
-    "/api/hello": {
-      async GET(req) {
-        return Response.json({
-          message: "Hello, world!",
-          method: "GET",
+        // API routes
+        if (pathname.startsWith("/api")) {
+            if (pathname === "/api/hello") {
+                return Response.json({ message: "Hello world" });
+            }
+            return new Response("API Not Found", { status: 404 });
+        }
+
+        // Serve static assets from dist folder
+        if (pathname !== "/" && pathname !== "") {
+            const assetPath = resolve(import.meta.dir, "..", "dist", pathname.slice(1));
+            const assetFile = file(assetPath);
+
+            if (await assetFile.exists()) {
+                return new Response(assetFile);
+            }
+        }
+
+        // SPA fallback - serve index.html from dist
+        const indexPath = resolve(import.meta.dir, "..", "dist", "index.html");
+        const indexFile = file(indexPath);
+
+        return new Response(indexFile, {
+            headers: { "Content-Type": "text/html" },
         });
-      },
-      async PUT(req) {
-        return Response.json({
-          message: "Hello, world!",
-          method: "PUT",
-        });
-      },
     },
-
-    "/api/hello/:name": async req => {
-      const name = req.params.name;
-      return Response.json({
-        message: `Hello, ${name}!`,
-      });
-    },
-  },
-
-  development: process.env.NODE_ENV !== "production" && {
-    // Enable browser hot reloading in development
-    hmr: true,
-
-    // Echo console logs from the browser to the server
-    console: true,
-  },
+    port: 3000,
+    development: true
 });
 
 console.log(`🚀 Server running at ${server.url}`);
